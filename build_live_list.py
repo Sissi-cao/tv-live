@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.request
 from datetime import datetime, timezone, timedelta
 
@@ -19,6 +20,7 @@ DO_PROBE = "--probe" in sys.argv
 UPSTREAM_TXT = [
     "https://live.zbds.top/tv/iptv4.txt",
     "https://gh-proxy.com/raw.githubusercontent.com/vbskycn/iptv/refs/heads/master/tv/iptv4.txt",
+    "https://cdn.jsdelivr.net/gh/vbskycn/iptv@master/tv/iptv4.txt",
 ]
 UPSTREAM_M3U = [
     ("https://cdn.jsdelivr.net/gh/Qingyxiong/live-sources@main/live.m3u", "qingyxiong"),
@@ -65,9 +67,9 @@ def quality_score(it):
         return -1
     return 0
 
-LIMIT = {"地方台": 60, "新闻财经": 25, "其他": 20, "国外-欧美": 40,
-         "中国台湾": 20, "中国香港": 20, "国外-韩国": 20, "音乐综艺": 20,
-         "电影": 15, "体育": 15}
+LIMIT = {"地方台": 200, "新闻财经": 80, "其他": 80, "国外-欧美": 80,
+         "中国台湾": 60, "中国香港": 60, "国外-韩国": 60, "音乐综艺": 60,
+         "电影": 60, "体育": 60}
 
 
 def fetch(url, timeout=25):
@@ -82,14 +84,14 @@ def fetch(url, timeout=25):
 
 items = []
 
-# 1. 上游 TXT
-txt = ""
+# 1. 上游 TXT（合并所有成功源，后续按 URL 去重）
+txt_lines = []
 for u in UPSTREAM_TXT:
-    txt = fetch(u)
-    if txt:
-        break
+    part = fetch(u)
+    if part:
+        txt_lines.extend(part.splitlines())
 cur = ""
-for line in txt.splitlines():
+for line in txt_lines:
     line = line.strip()
     if line.endswith(",#genre#"):
         cur = line.split(",")[0]
@@ -134,6 +136,7 @@ print("candidates:", len(items), flush=True)
 
 
 def probe(it):
+    t0 = time.monotonic()
     try:
         req = urllib.request.Request(it["url"], headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=6) as r:
@@ -141,6 +144,7 @@ def probe(it):
                 return None
             b = r.read(400).decode("utf-8", errors="ignore")
         if "#EXTM3U" in b or "#EXTINF" in b or "#EXT-X-STREAM-INF" in b:
+            it["latency"] = int((time.monotonic() - t0) * 1000)
             return it
     except Exception:
         pass
@@ -232,9 +236,9 @@ for g in ORDER[1:]:
         if quality_score(it) == 3:
             grouped["4K 超高清"].append(dict(it))
 
-# 每组按画质从高到低排序，保证默认首选最高画质线路
+# 每组按画质从高到低、同画质按连通延迟从低到高排序
 for g in grouped:
-    grouped[g].sort(key=quality_score, reverse=True)
+    grouped[g].sort(key=lambda x: (-quality_score(x), x.get("latency", 9999)))
 
 for g in grouped:
     cnt, ch, keep = {}, {}, []
