@@ -4,16 +4,22 @@ GitHub Actions 每天北京时间 08:30、20:30 自动拉取上游直播源、�
 
 ## 电视端订阅地址
 
-仓库创建并推送后，把下面地址填进 TVBox「添加 M3U / TXT 直播源」：
+把下面地址填进 TVBox「添加 M3U / TXT 直播源」（国内直连推荐 jsDelivr 镜像，raw 在国内常超时）：
 
 ```
-https://raw.githubusercontent.com/<你的GitHub用户名>/<仓库名>/main/live.txt
+https://cdn.jsdelivr.net/gh/Sissi-cao/tv-live@main/live.txt
 ```
 
 M3U 通用版（带分组和 EPG）：
 
 ```
-https://raw.githubusercontent.com/<你的GitHub用户名>/<仓库名>/main/live.m3u
+https://cdn.jsdelivr.net/gh/Sissi-cao/tv-live@main/live.m3u
+```
+
+备用加速线路：
+
+```
+https://ghproxy.net/https://raw.githubusercontent.com/Sissi-cao/tv-live/main/live.txt
 ```
 
 EPG 节目单：`https://epg.erw.cc/all.xml`
