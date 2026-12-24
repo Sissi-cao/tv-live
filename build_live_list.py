@@ -25,6 +25,8 @@ UPSTREAM_TXT = [
 UPSTREAM_M3U = [
     ("https://cdn.jsdelivr.net/gh/Qingyxiong/live-sources@main/live.m3u", "qingyxiong"),
     ("https://raw.githubusercontent.com/Qingyxiong/live-sources/main/live.m3u", "qingyxiong"),
+    ("https://gh-proxy.com/https://raw.githubusercontent.com/zilong7728/Collect-IPTV/main/best_sorted.m3u", "cn"),
+    ("https://gh-proxy.com/https://raw.githubusercontent.com/best-fan/iptv-sources/main/cn_all.m3u8", "cn"),
     ("https://iptv-org.github.io/iptv/countries/cn.m3u", "cn"),
     ("https://iptv-org.github.io/iptv/countries/tw.m3u", "中国台湾"),
     ("https://iptv-org.github.io/iptv/countries/hk.m3u", "中国香港"),
@@ -35,6 +37,9 @@ UPSTREAM_M3U = [
     ("https://iptv-org.github.io/iptv/countries/de.m3u", "欧美"),
     ("https://iptv-org.github.io/iptv/countries/fr.m3u", "欧美"),
 ]
+
+# 公共仓库严禁出现成人频道，上游混入时直接丢弃
+ADULT_BLOCK = re.compile(r"成人|18\+|色情|情色|无码|有码|裸|AV\s*\d|XXX|Porn|Hentai", re.I)
 
 INTL_WHITELIST = re.compile(
     r"CNN|BBC|ESPN|HBO|Discovery|National Geographic|Fox News|Sky News|\bDW\b|France 24|"
@@ -71,6 +76,15 @@ LIMIT = {"地方台": 200, "新闻财经": 80, "其他": 80, "国外-欧美": 80
          "中国台湾": 60, "中国香港": 60, "国外-韩国": 60, "音乐综艺": 60,
          "电影": 60, "体育": 60}
 
+# 每频道多留备选线路，并限制同一域名占比，避免单源故障导致整频道不可用
+MAX_LINES_PER_CHANNEL = 8
+MAX_LINES_PER_HOST = 2
+
+
+def host_of(url):
+    m = re.match(r"https?://([^/:]+)", url, re.I)
+    return m.group(1).lower() if m else ""
+
 
 def fetch(url, timeout=25):
     try:
@@ -98,7 +112,7 @@ for line in txt_lines:
         continue
     if "," in line:
         n, u = line.split(",", 1)
-        if "支持作者" in n or "更新时间" in n:
+        if "支持作者" in n or "更新时间" in n or ADULT_BLOCK.search(n):
             continue
         # vbskycn 的电影/春晚/解说轮播组实测大面积失效，跳过
         if cur in ("电影频道", "春晚频道", "解说频道"):
@@ -116,7 +130,7 @@ for url, region in UPSTREAM_M3U:
         if not (l.startswith("#EXTINF") and i + 1 < len(ls) and ls[i + 1].startswith("http")):
             continue
         name = l.split(",")[-1].strip()
-        if "[Geo-blocked]" in name:
+        if "[Geo-blocked]" in name or ADULT_BLOCK.search(name):
             continue
         name = re.sub(r"\s*\[[^\]]+\]", "", name).strip()
         if region == "欧美" and not INTL_WHITELIST.search(name):
@@ -241,14 +255,18 @@ for g in grouped:
     grouped[g].sort(key=lambda x: (-quality_score(x), x.get("latency", 9999)))
 
 for g in grouped:
-    cnt, ch, keep = {}, {}, []
+    cnt, host_cnt, ch, keep = {}, {}, {}, []
     for it in grouped[g]:
         key = it["name"]
-        if cnt.get(key, 0) >= 2:
+        if cnt.get(key, 0) >= MAX_LINES_PER_CHANNEL:
+            continue
+        hk = (key, host_of(it["url"]))
+        if host_cnt.get(hk, 0) >= MAX_LINES_PER_HOST:
             continue
         if g in LIMIT and ch.get(key, 0) == 0 and len(ch) >= LIMIT[g]:
             continue
         cnt[key] = cnt.get(key, 0) + 1
+        host_cnt[hk] = host_cnt.get(hk, 0) + 1
         ch[key] = 1
         keep.append(it)
     grouped[g] = keep
