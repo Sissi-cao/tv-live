@@ -47,9 +47,23 @@ CCTV_MAP = {
     "17": "CCTV-17 农业农村",
 }
 
-ORDER = ["央视高清", "央视数字", "卫视高清", "电影", "体育", "新闻财经", "少儿动漫",
+ORDER = ["4K 超高清", "央视高清", "央视数字", "卫视高清", "电影", "体育", "新闻财经", "少儿动漫",
          "纪录科教", "音乐综艺", "地方台", "中国台湾", "中国香港", "中国澳门",
          "日本", "国外-韩国", "国外-欧美", "其他"]
+
+
+def quality_score(it):
+    """按名称/URL 中的画质标注打分：4K/8K=3，1080P/HD=2，720P=1，低清=-1。"""
+    t = it["name"] + " " + it["url"]
+    if re.search(r"(?<!\d)(?:8K|4K|UHD|2160p|超高清)(?!\d)", t, re.I):
+        return 3
+    if re.search(r"1080p?|1920x1080|高清|\bHD\b", t, re.I):
+        return 2
+    if re.search(r"720p?|1280x720", t, re.I):
+        return 1
+    if re.search(r"360p?|480p?|576p?|\bSD\b|标清", t, re.I):
+        return -1
+    return 0
 
 LIMIT = {"地方台": 60, "新闻财经": 25, "其他": 20, "国外-欧美": 40,
          "中国台湾": 20, "中国香港": 20, "国外-韩国": 20, "音乐综艺": 20,
@@ -136,10 +150,14 @@ def probe(it):
 if DO_PROBE:
     with concurrent.futures.ThreadPoolExecutor(max_workers=60) as ex:
         items = [r for r in ex.map(probe, items) if r]
-    print("after probe:", len(items), flush=True)
+    before = len(items)
+    items = [r for r in items if quality_score(r) >= 0]
+    print("after probe:", len(items), "dropped low-res:", before - len(items), flush=True)
 
 
 def norm_name(it):
+    if "cctv4k" in it["url"].lower():
+        return "CCTV-4K 超高清"
     n = it["name"]
     n = re.sub(r"\s*\((?:720p|1080p|600p|480p|SD|HD)\)\s*", "", n, flags=re.I).strip()
     # 5+ / 8K 是独立频道，不能归一到普通编号
@@ -207,6 +225,16 @@ for it in items:
         grouped["电影"].append(dict(it))
     if re.search(r"CCTV-5 体育|CCTV-5\+|CCTV-16 奥林匹克|体育|足球|台球|高尔夫|网球", n):
         grouped["体育"].append(dict(it))
+
+# 4K/8K 单独置顶分组
+for g in ORDER[1:]:
+    for it in grouped[g]:
+        if quality_score(it) == 3:
+            grouped["4K 超高清"].append(dict(it))
+
+# 每组按画质从高到低排序，保证默认首选最高画质线路
+for g in grouped:
+    grouped[g].sort(key=quality_score, reverse=True)
 
 for g in grouped:
     cnt, ch, keep = {}, {}, []
