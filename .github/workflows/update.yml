@@ -1,8 +1,7 @@
 name: Update Live Sources
 
+# 定时测活由本机 daily automation 执行（国内直连测活更准），海外 Actions 仅保留手动触发作备用
 on:
-  schedule:
-    - cron: '30 0,12 * * *'
   workflow_dispatch:
 
 permissions:

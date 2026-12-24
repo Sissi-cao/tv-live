@@ -142,6 +142,11 @@ if DO_PROBE:
 def norm_name(it):
     n = it["name"]
     n = re.sub(r"\s*\((?:720p|1080p|600p|480p|SD|HD)\)\s*", "", n, flags=re.I).strip()
+    # 5+ / 8K 是独立频道，不能归一到普通编号
+    if re.search(r"CCTV\s*-?\s*5\+", n, re.I):
+        return "CCTV-5+ 体育赛事"
+    if re.search(r"CCTV\s*-?\s*8K", n, re.I):
+        return "CCTV-8K 超高清"
     m = re.search(r"CCTV\+?\s*-?\s*(\d{1,2})(?:\+|K)?\b", n, re.I)
     if m and m.group(1) in CCTV_MAP:
         return CCTV_MAP[m.group(1)]

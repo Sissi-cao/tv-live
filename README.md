@@ -1,6 +1,8 @@
 # 分类直播源自动更新（自用）
 
-GitHub Actions 每天北京时间 08:30、20:30 自动拉取上游直播源、分类归一，并提交 `live.txt` / `live.m3u`。上游清单（vbskycn 每 6 小时、Qingyxiong 每小时、iptv-org 社区维护）自身已做测活，本脚本只做分类、去重与限额，避免海外 runner 误杀国内线路。
+本机每日定时任务在北京时间 08:30 运行 `python build_live_list.py --probe`：拉取上游直播源 → 国内直连全量并发测活（只保留能连上的）→ 分类、归一、去重、限额 → 自动提交 `live.txt` / `live.m3u` / `status.json` 到本仓库。
+
+GitHub Actions 仅保留手动触发作备用（海外 runner 测活会误杀国内专属线路，不参与定时更新）。
 
 ## 电视端订阅地址
 
